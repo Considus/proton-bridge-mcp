@@ -231,6 +231,37 @@ class Sender(Base):
         self.assertIn("the real one", out)
         self.assertNotIn("stolen", out)
 
+    def test_look_alike_senders_cannot_crowd_out_the_real_code(self):
+        # The IMAP FROM search is a substring match, so look-alike senders come
+        # back with the real one. Twelve newer look-alikes must not push the
+        # real (older) code out of the newest-ten window.
+        self.add(1, 300, body="the real one")
+        for i in range(2, 14):
+            self.add(i, 30, sender="Medium <x@notmedium.com>", body="fake %d" % i)
+        out = self.call(service="medium")
+        self.assertIn("the real one", out)
+        self.assertNotIn("fake", out)
+
+    def test_look_alike_flood_beyond_the_hard_cap_is_not_walked_forever(self):
+        # Control for the cap: the walk is bounded, and the cap is what stops it.
+        self.add(1, 300, body="the real one")
+        for i in range(2, server.SIGNIN_LOOKAT + 3):
+            self.add(i, 30, sender="Medium <x@notmedium.com>", body="fake %d" % i)
+        out = self.call(service="medium")
+        self.assertNotIn("fake", out)
+        header_fetches = [e for e in self.log
+                          if e[:2] == ("uid", "FETCH") and "HEADER" in e[3]]
+        self.assertEqual(len(header_fetches), server.SIGNIN_LOOKAT)
+
+    def test_only_exact_senders_count_toward_the_scan_window(self):
+        # More real messages than the window still stop at the window.
+        for i in range(1, server.SIGNIN_SCAN + 6):
+            self.add(i, 500 - i, body="real %d" % i)
+        self.call(service="medium")
+        body_fetches = [e for e in self.log
+                        if e[:2] == ("uid", "FETCH") and e[3] == "(BODY.PEEK[])"]
+        self.assertEqual(len(body_fetches), server.SIGNIN_SHOW)
+
     def test_upper_case_domain_of_the_real_sender_is_accepted(self):
         self.add(1, 30, sender="Medium <noreply@Medium.COM>")
         self.assertIn("482913", self.call(service="medium"))

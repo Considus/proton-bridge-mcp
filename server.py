@@ -1404,7 +1404,8 @@ SIGNIN_SERVICES = {
 }
 SIGNIN_MAX_AGE_S = 600       # 10 minutes, by the server's own arrival time
 SIGNIN_MAX_FUTURE_S = 120    # clock skew allowed between Bridge and this Mac
-SIGNIN_SCAN = 10             # newest candidates looked at per call
+SIGNIN_SCAN = 10             # newest exact-sender candidates looked at per call
+SIGNIN_LOOKAT = 100          # hard cap on messages walked, look-alikes included
 SIGNIN_SHOW = 3              # most messages returned per call
 SIGNIN_BODY_LIMIT = 3000
 
@@ -1468,10 +1469,16 @@ def _signin_run(args):
         typ, data = conn.uid("SEARCH", None, *crit)
         if typ != "OK":
             raise ToolError("Search failed.")
-        uids = (data[0].split() if data and data[0] else [])[::-1][:SIGNIN_SCAN]
+        # The IMAP FROM search is a substring match, so look-alike senders
+        # (x@notmedium.com) come back too. Walk newest first up to a hard cap
+        # of SIGNIN_LOOKAT messages, and count toward the SIGNIN_SCAN window
+        # only those whose From passes the exact-domain check, so look-alikes
+        # cannot crowd the real mail out of the window.
+        uids = (data[0].split() if data and data[0] else [])[::-1][:SIGNIN_LOOKAT]
         found = []
+        exact = 0
         for u in uids:
-            if len(found) >= SIGNIN_SHOW:
+            if len(found) >= SIGNIN_SHOW or exact >= SIGNIN_SCAN:
                 break
             u = u.decode()
             typ, md = conn.uid("FETCH", u, "(INTERNALDATE RFC822.SIZE "
@@ -1483,11 +1490,12 @@ def _signin_run(args):
             size = re.search(r"RFC822\.SIZE (\d+)", meta)
             if got is None or not size or int(size.group(1)) > MAX_FETCH_BYTES:
                 continue
-            age = now - got
-            if age > SIGNIN_MAX_AGE_S or age < -SIGNIN_MAX_FUTURE_S:
-                continue
             head = email.message_from_bytes(md[0][1])
             if not _signin_sender_ok(head, domains):
+                continue
+            exact += 1
+            age = now - got
+            if age > SIGNIN_MAX_AGE_S or age < -SIGNIN_MAX_FUTURE_S:
                 continue
             if not _dmarc_proven(head, AUTHSERV_IDS):
                 continue
