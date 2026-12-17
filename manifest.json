@@ -79,6 +79,10 @@
       "description": "Read the full headers and body text of one message by uid within a folder."
     },
     {
+      "name": "read_signin_code",
+      "description": "Read the sign-in email a named service sent in the last 10 minutes, to get its code. Takes only the service name. The server picks the sender, the folder and the age, and returns nothing from any other sender or older mail. Changes nothing and marks nothing as read."
+    },
+    {
       "name": "list_attachments",
       "description": "List a message's attachments, separating real DOCUMENTS from inline cid: images and PGP keys (hidden by default). Call before claiming a message has no attachment — read_message shows body text only and never reveals files."
     },
