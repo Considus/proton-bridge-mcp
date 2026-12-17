@@ -24,7 +24,8 @@ Configuration (environment variables):
     PROTON_IMAP_PORT     default 1143   <- Bridge may assign a different port
     PROTON_SMTP_HOST     default 127.0.0.1
     PROTON_SMTP_PORT     default 1025   <- Bridge may assign a different port
-    PROTON_MODE          default full (full | organise | readonly | signin)
+    PROTON_MODE          default full when unset (full | organise | readonly | signin);
+                         empty or unknown means readonly
     PROTON_RATE_SEND_PER_HOUR   default 30
     PROTON_RATE_WRITE_PER_HOUR  default 2000
     PROTON_ATTACH_SOURCE_DIRS   directories a file may be attached from
@@ -473,13 +474,31 @@ def _mode():
     never sends. full is everything. signin registers one tool only. A tool
     that is not registered cannot be talked into running, so this removes
     them rather than guarding them. The narrowest mode wins: signin beats
-    PROTON_READONLY, which would otherwise hand back nine tools."""
-    mode = (_cfg("PROTON_MODE", "full") or "full").strip().lower()
-    if mode == "signin":
-        return "signin"
-    if _cfg("PROTON_READONLY", "").lower() in ("1", "true", "yes", "on"):
+    PROTON_READONLY, which would otherwise hand back nine tools.
+
+    Fail closed. A mode that is not set anywhere is the documented default,
+    full. A mode that is set but empty, misspelt or unknown never widens
+    anything: it gives readonly, with a warning on stderr. PROTON_READONLY can
+    only narrow, never widen, and a value of it that is not clearly off
+    counts as on, so a typo there cannot leave the server wider than asked."""
+    raw = os.environ.get("PROTON_MODE")
+    if raw is None:
+        raw = _SETTINGS.get("PROTON_MODE")
+    if raw is None:
+        mode = "full"
+    else:
+        mode = str(raw).strip().lower()
+        if mode not in ("full", "organise", "readonly", "signin"):
+            sys.stderr.write(
+                "proton-bridge-mcp: PROTON_MODE %r is not one of full, "
+                "organise, readonly or signin; starting in readonly.\n" % mode)
+            mode = "readonly"
+    if mode in ("signin", "readonly"):
+        return mode
+    flag = _cfg("PROTON_READONLY", "").lower()
+    if flag not in ("", "0", "false", "no", "off"):
         return "readonly"
-    return mode if mode in ("full", "organise", "readonly") else "full"
+    return mode
 
 
 class ToolError(Exception):

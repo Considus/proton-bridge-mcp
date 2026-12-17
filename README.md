@@ -246,8 +246,8 @@ All of these work as environment variables, and most can sit in `settings.json` 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PROTON_MODE` | `full` | `full`, `organise`, `readonly` or `signin` (only `read_signin_code`) |
-| `PROTON_READONLY` | off | `1`, `true`, `yes` or `on` forces `readonly`, whatever `PROTON_MODE` says, except `signin`, which is narrower and always wins |
+| `PROTON_MODE` | `full` when not set at all | `full`, `organise`, `readonly` or `signin` (only `read_signin_code`). A value that is empty, misspelt or unknown fails closed: the server starts in `readonly` and says so on stderr |
+| `PROTON_READONLY` | off | Anything except empty, `0`, `false`, `no` or `off` forces `readonly`, whatever `PROTON_MODE` says, except `signin`, which is narrower and always wins. It can only narrow a mode, never widen one |
 | `PROTON_ALIAS_FROM` | none | The address replies go out from when you answer through a SimpleLogin reverse-alias |
 | `PROTON_ALLOWED_SENDERS` | your own addresses | Extra From addresses, comma-separated |
 | `PROTON_ALLOWED_RECIPIENTS` | none | Addresses allowed as recipients even though they only turned up inside a message, comma-separated. Env only |

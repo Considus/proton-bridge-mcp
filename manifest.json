@@ -209,7 +209,7 @@
     "mode": {
       "type": "string",
       "title": "Permission mode",
-      "description": "full gives every tool. organise gives everything except putting mail on the wire. readonly removes anything that changes the mailbox. Anything unrecognised is treated as full.",
+      "description": "full gives every tool. organise gives everything except putting mail on the wire. readonly removes anything that changes the mailbox. Anything empty or unrecognised is treated as readonly.",
       "default": "full",
       "required": false
     },
