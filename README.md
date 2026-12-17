@@ -246,7 +246,7 @@ All of these work as environment variables, and most can sit in `settings.json` 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PROTON_MODE` | `full` | `full`, `organise` or `readonly` |
+| `PROTON_MODE` | `full` | `full`, `organise`, `readonly` or `signin` (only `read_signin_code`) |
 | `PROTON_READONLY` | off | `1`, `true`, `yes` or `on` forces `readonly`, whatever `PROTON_MODE` says |
 | `PROTON_ALIAS_FROM` | none | The address replies go out from when you answer through a SimpleLogin reverse-alias |
 | `PROTON_ALLOWED_SENDERS` | your own addresses | Extra From addresses, comma-separated |
@@ -356,7 +356,7 @@ A batch is only ever explicit numbered messages, never "everything in this folde
 
 ### Three settings, not two
 
-`PROTON_MODE=readonly` removes every tool that changes anything. `PROTON_MODE=organise` is the one most people probably want, it can file, label, tag and draft, but the tools that put mail on the wire aren't there at all. `full` is everything. These remove tools rather than guarding them, and a tool that isn't there can't be talked into running.
+`PROTON_MODE=readonly` removes every tool that changes anything. `PROTON_MODE=organise` is the one most people probably want, it can file, label, tag and draft, but the tools that put mail on the wire aren't there at all. `full` is everything. `PROTON_MODE=signin` offers one tool, `read_signin_code`, for an assistant that only needs the code a service emails when it signs in. It takes only a service name (`medium` or `dev.to`), picks the sender itself, proves it with the Bridge's DMARC result, returns only mail that arrived in the last 10 minutes (at most three, newest first), and never changes the mailbox. These remove tools rather than guarding them, and a tool that isn't there can't be talked into running.
 
 ### There's a ceiling on a bad hour
 
