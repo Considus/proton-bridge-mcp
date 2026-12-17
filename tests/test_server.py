@@ -3119,12 +3119,66 @@ class PermissionModes(unittest.TestCase):
         finally:
             os.environ.pop("PROTON_READONLY", None)
 
-    def test_nonsense_falls_back_to_full(self):
-        os.environ["PROTON_MODE"] = "banana"
-        try:
-            self.assertEqual(server._mode(), "full")
-        finally:
-            os.environ.pop("PROTON_MODE", None)
+    def _mode_with(self, mode=None, readonly=None, settings=None):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("PROTON_MODE", "PROTON_READONLY")}
+        if mode is not None:
+            env["PROTON_MODE"] = mode
+        if readonly is not None:
+            env["PROTON_READONLY"] = readonly
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(server, "_SETTINGS", settings or {}), \
+                mock.patch.object(sys, "stderr", io.StringIO()) as err:
+            return server._mode(), err.getvalue()
+
+    def test_nothing_set_is_the_documented_default_full(self):
+        self.assertEqual(self._mode_with()[0], "full")
+
+    def test_unknown_mode_fails_closed_to_readonly_with_a_warning(self):
+        for bad in ("banana", "reaodnly", "FULL ACCESS", "  ", "", "none"):
+            with self.subTest(mode=bad):
+                mode, err = self._mode_with(mode=bad)
+                self.assertEqual(mode, "readonly")
+                self.assertIn("PROTON_MODE", err)
+
+    def test_unknown_mode_in_the_settings_file_fails_closed_too(self):
+        self.assertEqual(
+            self._mode_with(settings={"PROTON_MODE": "banana"})[0], "readonly")
+        self.assertEqual(
+            self._mode_with(settings={"PROTON_MODE": ""})[0], "readonly")
+
+    def test_known_modes_ignore_case_and_spaces(self):
+        for given, want in ((" Full ", "full"), ("ORGANISE", "organise"),
+                            ("readonly", "readonly"), ("Signin", "signin")):
+            with self.subTest(mode=given):
+                self.assertEqual(self._mode_with(mode=given)[0], want)
+
+    def test_the_old_switch_can_narrow_but_never_widen(self):
+        # The narrowest mode wins whatever PROTON_READONLY says.
+        for flag in ("0", "false", "no", "off", ""):
+            with self.subTest(flag=flag, mode="signin"):
+                self.assertEqual(
+                    self._mode_with(mode="signin", readonly=flag)[0], "signin")
+            with self.subTest(flag=flag, mode="readonly"):
+                self.assertEqual(
+                    self._mode_with(mode="readonly", readonly=flag)[0],
+                    "readonly")
+        for flag in ("1", "true", "yes", "on"):
+            with self.subTest(flag=flag):
+                self.assertEqual(
+                    self._mode_with(mode="signin", readonly=flag)[0], "signin")
+                self.assertEqual(
+                    self._mode_with(mode="organise", readonly=flag)[0],
+                    "readonly")
+                self.assertEqual(
+                    self._mode_with(mode="full", readonly=flag)[0], "readonly")
+
+    def test_a_misspelt_old_switch_cannot_leave_the_server_wider(self):
+        # Anything that is not clearly off counts as on.
+        for flag in ("ture", "yess", "enabled"):
+            with self.subTest(flag=flag):
+                self.assertEqual(
+                    self._mode_with(mode="full", readonly=flag)[0], "readonly")
 
 
 class RateLimit(unittest.TestCase):
@@ -6104,6 +6158,27 @@ class ModeFilters(unittest.TestCase):
         tools = self._tools({"PROTON_READONLY": "1"})
         self.assertIn("search_mail", tools)
         self.assertNotIn("send", tools)
+
+    def test_unknown_or_empty_mode_registers_no_mutating_or_send_tool(self):
+        # Read off a real server: a typo must not hand out all the tools.
+        for bad in ("banana", "reaodnly", ""):
+            with self.subTest(mode=bad):
+                tools = self._tools({"PROTON_MODE": bad})
+                self.assertIn("search_mail", tools)
+                self.assertEqual(set(tools) & server._MUTATING, set())
+                self.assertEqual(set(tools) & server._SEND_TOOLS, set())
+                self.assertNotIn("purge_attachments", tools)
+
+    def test_unknown_mode_with_the_old_switch_off_stays_readonly(self):
+        tools = self._tools({"PROTON_MODE": "banana", "PROTON_READONLY": "0"})
+        self.assertNotIn("send", tools)
+
+    def test_signin_stays_one_tool_whatever_the_old_switch_says(self):
+        for flag in ("0", "off", "1", "ture"):
+            with self.subTest(flag=flag):
+                tools = self._tools({"PROTON_MODE": "signin",
+                                     "PROTON_READONLY": flag})
+                self.assertEqual(list(tools), ["read_signin_code"])
 
     def test_full_mode_offers_the_signin_read_too(self):
         self.assertIn("read_signin_code", self._tools({"PROTON_MODE": "full"}))
