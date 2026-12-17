@@ -30,7 +30,10 @@ def internaldate(epoch):
 
 def raw_mail(sender="Medium <noreply@medium.com>", subject="Sign in to Medium",
              body="Your code is 482913.", dmarc="pass", authserv=TRUSTED,
-             date="Thu, 17 Dec 2026 19:00:00 +0000", extra_from=None):
+             date="Thu, 17 Dec 2026 19:00:00 +0000", extra_from=None,
+             ar_above=(), ar_below=()):
+    """ar_above and ar_below are whole extra Authentication-Results values
+    written above or below the real one, as a sender could."""
     lines = []
     lines.append("From: %s" % sender)
     if extra_from:
@@ -39,8 +42,10 @@ def raw_mail(sender="Medium <noreply@medium.com>", subject="Sign in to Medium",
     lines.append("Subject: %s" % subject)
     lines.append("Date: %s" % date)
     lines.append("Message-ID: <x%d@example>" % (abs(hash((sender, subject, body))) % 10**8))
+    lines.extend("Authentication-Results: %s" % v for v in ar_above)
     if dmarc is not None:
         lines.append("Authentication-Results: %s; dkim=pass; dmarc=%s" % (authserv, dmarc))
+    lines.extend("Authentication-Results: %s" % v for v in ar_below)
     lines.append("Content-Type: text/plain; charset=utf-8")
     return ("\r\n".join(lines) + "\r\n\r\n" + body + "\r\n").encode()
 
@@ -270,6 +275,49 @@ class SenderProof(Base):
     def test_trusted_pass_control(self):
         self.add(1, 30)
         self.assertIn("482913", self.call(service="medium"))
+
+    # The sender can write a header that starts with the trusted server's own
+    # name, and Bridge does not keep header order. One trusted pass is not
+    # enough: every trusted dmarc result must be pass.
+    FORGED = TRUSTED + "; dmarc=pass"
+
+    def test_forged_pass_above_the_real_fail_is_refused(self):
+        self.add(1, 30, dmarc="fail", ar_above=[self.FORGED])
+        self.assertNotIn("482913", self.call(service="medium"))
+
+    def test_forged_pass_below_the_real_fail_is_refused(self):
+        self.add(1, 30, dmarc="fail", ar_below=[self.FORGED])
+        self.assertNotIn("482913", self.call(service="medium"))
+
+    def test_two_trusted_headers_that_disagree_are_refused(self):
+        self.add(1, 30, dmarc="pass", ar_above=[TRUSTED + "; dmarc=fail"])
+        self.assertNotIn("482913", self.call(service="medium"))
+        self.messages.clear()
+        self.add(2, 30, dmarc="pass", ar_below=[TRUSTED + "; dmarc=none"])
+        self.assertNotIn("482913", self.call(service="medium"))
+
+    def test_two_dmarc_results_in_one_trusted_header_must_both_pass(self):
+        self.add(1, 30, dmarc=None, ar_above=[TRUSTED + "; dmarc=pass; dmarc=fail"])
+        self.assertNotIn("482913", self.call(service="medium"))
+
+    def test_a_forged_pass_alone_is_accepted_by_the_stamp_alone(self):
+        # Plain statement of the limit: with no real stamp beside it, a header
+        # the sender wrote that carries the trusted name cannot be told from
+        # the server's own. Only Bridge stripping or renaming it would stop it.
+        self.add(1, 30, dmarc=None, ar_above=[self.FORGED])
+        self.assertIn("482913", self.call(service="medium"))
+
+    def test_two_trusted_passes_control(self):
+        self.add(1, 30, dmarc="pass", ar_above=[self.FORGED])
+        self.assertIn("482913", self.call(service="medium"))
+
+    def test_untrusted_headers_do_not_veto_a_real_pass(self):
+        self.add(1, 30, dmarc="pass", ar_above=["mx.other.example; dmarc=fail"])
+        self.assertIn("482913", self.call(service="medium"))
+
+    def test_untrusted_pass_does_not_rescue_a_real_fail(self):
+        self.add(1, 30, dmarc="fail", ar_above=["mx.other.example; dmarc=pass"])
+        self.assertNotIn("482913", self.call(service="medium"))
 
     def test_refuses_when_no_trusted_server_is_configured(self):
         self.add(1, 30)

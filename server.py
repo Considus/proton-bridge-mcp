@@ -470,12 +470,16 @@ _ORGANISE_ONLY = set(_SEND_TOOLS)
 def _mode():
     """readonly cannot change your mail or your files, and still moves this
     server's own polling checkpoint. organise can file, label and draft but
-    never sends. full is everything. A tool that is not registered cannot be
-    talked into running, so this removes them rather than guarding them."""
+    never sends. full is everything. signin registers one tool only. A tool
+    that is not registered cannot be talked into running, so this removes
+    them rather than guarding them. The narrowest mode wins: signin beats
+    PROTON_READONLY, which would otherwise hand back nine tools."""
+    mode = (_cfg("PROTON_MODE", "full") or "full").strip().lower()
+    if mode == "signin":
+        return "signin"
     if _cfg("PROTON_READONLY", "").lower() in ("1", "true", "yes", "on"):
         return "readonly"
-    mode = (_cfg("PROTON_MODE", "full") or "full").strip().lower()
-    return mode if mode in ("full", "organise", "readonly", "signin") else "full"
+    return mode if mode in ("full", "organise", "readonly") else "full"
 
 
 class ToolError(Exception):
@@ -1196,6 +1200,33 @@ def _auth_verdicts(msg, authserv_ids=None):
     return verdicts
 
 
+def _trusted_method_results(msg, method, authserv_ids):
+    """Every result for one method (for example dmarc) in every
+    Authentication-Results header whose authserv-id is in authserv_ids, in
+    header order, with none dropped."""
+    out = []
+    for value in msg.get_all("Authentication-Results") or []:
+        clauses = _ar_clauses(_hstr(value))
+        head = clauses[0].split()
+        if not head or head[0].lower() not in authserv_ids:
+            continue
+        for clause in clauses[1:]:
+            m = _AUTH_RE.match(clause)
+            if m and m.group(1).lower() == method:
+                out.append(m.group(2).lower())
+    return out
+
+
+def _dmarc_proven(msg, authserv_ids):
+    """True only when there is at least one dmarc result from a trusted
+    authserv-id and every one of them is pass. The sender can write a header
+    that starts with your server's name, and Bridge does not keep header
+    order, so a forged pass can sit above the server's own fail: any
+    disagreeing or non-pass trusted result refuses."""
+    results = _trusted_method_results(msg, "dmarc", authserv_ids)
+    return bool(results) and all(r == "pass" for r in results)
+
+
 _ARC_CHAIN_RE = re.compile(r"(?:^|\s)arc\.chain\s*=\s*(\S+)", re.I)
 
 
@@ -1458,7 +1489,7 @@ def _signin_run(args):
             head = email.message_from_bytes(md[0][1])
             if not _signin_sender_ok(head, domains):
                 continue
-            if _auth_verdicts(head, AUTHSERV_IDS).get("dmarc") != "pass":
+            if not _dmarc_proven(head, AUTHSERV_IDS):
                 continue
             typ, bd = conn.uid("FETCH", u, "(BODY.PEEK[])")
             if typ != "OK" or not bd or not isinstance(bd[0], tuple):
