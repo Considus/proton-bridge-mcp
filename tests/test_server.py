@@ -6180,6 +6180,98 @@ class ModeFilters(unittest.TestCase):
                                      "PROTON_READONLY": flag})
                 self.assertEqual(list(tools), ["read_signin_code"])
 
+    def _tools_from_file(self, text, env=None):
+        """A real server whose settings file holds exactly `text` (None: no
+        file at all)."""
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "settings.json")
+        if text is not None:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        e = {"PROTON_SETTINGS_FILE": path}
+        e.update(env or {})
+        return self._tools(e)
+
+    def test_no_settings_file_is_the_documented_default_full(self):
+        # Control: a missing file is not a fault, so the server stays full.
+        tools = self._tools_from_file(None)
+        self.assertIn("send", tools)
+
+    def test_settings_file_alone_still_sets_the_mode(self):
+        # Control: a good file with a narrow mode is honoured.
+        tools = self._tools_from_file('{"PROTON_MODE": "readonly"}')
+        self.assertNotIn("send", tools)
+        self.assertIn("search_mail", tools)
+        tools = self._tools_from_file('{"PROTON_MODE": "signin"}')
+        self.assertEqual(list(tools), ["read_signin_code"])
+
+    def test_unreadable_settings_file_starts_readonly(self):
+        # A file that is there but cannot be read as a JSON object may have
+        # held a narrow mode, so it must never count as empty.
+        for text in ('{"PROTON_MODE": "readonly"', "", "not json at all",
+                     "[]", "null", '"readonly"', "\ufeff{\"PROTON_MODE\": 1"):
+            with self.subTest(text=text):
+                tools = self._tools_from_file(text)
+                self.assertIn("search_mail", tools)
+                self.assertEqual(set(tools) & server._MUTATING, set())
+                self.assertEqual(set(tools) & server._SEND_TOOLS, set())
+
+    def test_unreadable_settings_file_warns_on_stderr(self):
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "settings.json")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("{broken")
+        env = dict(os.environ, PROTON_USER="me@example.test",
+                   PROTON_SETTINGS_FILE=path,
+                   PROTON_STATE_FILE=os.path.join(tmp, "state.json"),
+                   PROTON_AUDIT_LOG=os.path.join(tmp, "audit.log"))
+        for k in ("PROTON_MODE", "PROTON_READONLY"):
+            env.pop(k, None)
+        done = subprocess.run(
+            [sys.executable, SERVER_PY], input=json.dumps(INIT) + "\n",
+            capture_output=True, text=True, timeout=30, env=env)
+        self.assertIn("settings", done.stderr.lower())
+        self.assertIn("readonly", done.stderr.lower())
+
+    def test_unreadable_settings_file_does_not_widen_signin(self):
+        # Beside the narrow mode: signin from the environment stays signin.
+        tools = self._tools_from_file("{broken", {"PROTON_MODE": "signin"})
+        self.assertEqual(list(tools), ["read_signin_code"])
+
+    def test_null_mode_in_the_settings_file_is_set_but_bad(self):
+        tools = self._tools_from_file('{"PROTON_MODE": null}')
+        self.assertEqual(set(tools) & server._SEND_TOOLS, set())
+        self.assertEqual(set(tools) & server._MUTATING, set())
+
+    def test_env_off_cannot_clear_a_readonly_switch_in_the_settings_file(self):
+        # The narrower switch must not be widened by the broader source.
+        for off in ("0", "false", "no", "off"):
+            with self.subTest(flag=off):
+                tools = self._tools_from_file(
+                    '{"PROTON_READONLY": "1"}', {"PROTON_READONLY": off})
+                self.assertNotIn("send", tools)
+                self.assertEqual(set(tools) & server._MUTATING, set())
+
+    def test_readonly_switch_in_the_settings_file_alone_narrows(self):
+        for value in ('"1"', '"true"', "true", "1"):
+            with self.subTest(value=value):
+                tools = self._tools_from_file(
+                    '{"PROTON_READONLY": %s}' % value)
+                self.assertNotIn("send", tools)
+
+    def test_null_readonly_switch_in_the_settings_file_counts_as_on(self):
+        tools = self._tools_from_file('{"PROTON_READONLY": null}')
+        self.assertNotIn("send", tools)
+
+    def test_settings_file_off_switch_alone_leaves_full(self):
+        # Control: an off switch with nothing narrower is still full.
+        tools = self._tools_from_file('{"PROTON_READONLY": "0"}')
+        self.assertIn("send", tools)
+
+    def test_unreadable_settings_file_does_not_widen_the_env_readonly(self):
+        tools = self._tools_from_file("{broken", {"PROTON_READONLY": "1"})
+        self.assertNotIn("send", tools)
+
     def test_full_mode_offers_the_signin_read_too(self):
         self.assertIn("read_signin_code", self._tools({"PROTON_MODE": "full"}))
 

@@ -247,7 +247,7 @@ All of these work as environment variables, and most can sit in `settings.json` 
 | Setting | Default | What it does |
 |---|---|---|
 | `PROTON_MODE` | `full` when not set at all | `full`, `organise`, `readonly` or `signin` (only `read_signin_code`). A value that is empty, misspelt or unknown fails closed: the server starts in `readonly` and says so on stderr |
-| `PROTON_READONLY` | off | Anything except empty, `0`, `false`, `no` or `off` forces `readonly`, whatever `PROTON_MODE` says, except `signin`, which is narrower and always wins. It can only narrow a mode, never widen one |
+| `PROTON_READONLY` | off | Anything except empty, `0`, `false`, `no` or `off` forces `readonly`, whatever `PROTON_MODE` says, except `signin`, which is narrower and always wins. It can only narrow a mode, never widen one: if either the environment or `settings.json` turns it on, an off in the other does not clear it |
 | `PROTON_ALIAS_FROM` | none | The address replies go out from when you answer through a SimpleLogin reverse-alias |
 | `PROTON_ALLOWED_SENDERS` | your own addresses | Extra From addresses, comma-separated |
 | `PROTON_ALLOWED_RECIPIENTS` | none | Addresses allowed as recipients even though they only turned up inside a message, comma-separated. Env only |
@@ -272,7 +272,7 @@ All of these work as environment variables, and most can sit in `settings.json` 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PROTON_SETTINGS_FILE` | `settings.json` next to the server | Where the settings file is. Env only, as it can't very well be in itself |
+| `PROTON_SETTINGS_FILE` | `settings.json` next to the server | Where the settings file is. Env only, as it can't very well be in itself. A file that is there but cannot be read as a JSON object makes the server start in `readonly` and say so on stderr, since it may have held a narrower mode. No file at all is fine |
 | `PROTON_STATE_FILE` | `state.json` next to the server | Polling cursors, rate counters and refused addresses |
 | `PROTON_ATTACH_DIR` | `attachments/` next to the server | Where saved attachments go |
 | `PROTON_STOP_FILE` | `STOP` next to the server | While anything is there, nothing is sent |
