@@ -51,6 +51,7 @@ import os
 import re
 import smtplib
 import ssl
+import stat
 import subprocess
 import time
 import sys
@@ -73,13 +74,30 @@ SETTINGS_FILE = os.environ.get("PROTON_SETTINGS_FILE") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "settings.json")
 
 
+# True when the settings file is there but cannot be read as a JSON object.
+# Such a file may have held a narrow mode, so _mode() never lets it count as
+# empty.
+_SETTINGS_UNREADABLE = False
+
+
 def _load_settings():
+    global _SETTINGS_UNREADABLE
+    _SETTINGS_UNREADABLE = False
     try:
+        if os.path.exists(SETTINGS_FILE) and \
+                stat.S_ISCHR(os.stat(SETTINGS_FILE).st_mode):
+            return {}  # /dev/null: the way to say "no settings file"
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return data if isinstance(data, dict) else {}
-    except Exception:
+    except FileNotFoundError:
         return {}
+    except Exception:
+        _SETTINGS_UNREADABLE = True
+        return {}
+    if not isinstance(data, dict):
+        _SETTINGS_UNREADABLE = True
+        return {}
+    return data
 
 
 _SETTINGS = _load_settings()
@@ -480,10 +498,18 @@ def _mode():
     full. A mode that is set but empty, misspelt or unknown never widens
     anything: it gives readonly, with a warning on stderr. PROTON_READONLY can
     only narrow, never widen, and a value of it that is not clearly off
-    counts as on, so a typo there cannot leave the server wider than asked."""
+    counts as on, so a typo there cannot leave the server wider than asked.
+
+    The settings file is a source too, and it never widens either. A file that
+    is there but cannot be read may have held a narrow mode, so it gives
+    readonly. A null in it counts as set but bad. PROTON_READONLY is on when
+    either the environment or the file turns it on: an off in one cannot
+    clear an on in the other."""
     raw = os.environ.get("PROTON_MODE")
-    if raw is None:
-        raw = _SETTINGS.get("PROTON_MODE")
+    if raw is None and "PROTON_MODE" in _SETTINGS:
+        raw = _SETTINGS["PROTON_MODE"]
+        if raw is None:
+            raw = ""  # null: set, but not a mode
     if raw is None:
         mode = "full"
     else:
@@ -495,9 +521,21 @@ def _mode():
             mode = "readonly"
     if mode in ("signin", "readonly"):
         return mode
-    flag = _cfg("PROTON_READONLY", "").lower()
-    if flag not in ("", "0", "false", "no", "off"):
+    if _SETTINGS_UNREADABLE:
+        sys.stderr.write(
+            "proton-bridge-mcp: the settings file %s exists but cannot be "
+            "read as a JSON object, so it may hold a narrower mode; "
+            "starting in readonly.\n" % SETTINGS_FILE)
         return "readonly"
+    given = []
+    if "PROTON_READONLY" in os.environ:
+        given.append(os.environ["PROTON_READONLY"])
+    if "PROTON_READONLY" in _SETTINGS:
+        given.append("null" if _SETTINGS["PROTON_READONLY"] is None
+                     else _SETTINGS["PROTON_READONLY"])
+    for flag in given:
+        if str(flag).strip().lower() not in ("", "0", "false", "no", "off"):
+            return "readonly"
     return mode
 
 
