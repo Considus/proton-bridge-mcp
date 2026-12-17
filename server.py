@@ -90,6 +90,10 @@ def _load_settings():
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
+        # A link whose target is gone is a file that cannot be followed, not
+        # a missing file: the target may have held a narrower mode.
+        if os.path.islink(SETTINGS_FILE):
+            _SETTINGS_UNREADABLE = True
         return {}
     except Exception:
         _SETTINGS_UNREADABLE = True

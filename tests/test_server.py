@@ -6216,6 +6216,28 @@ class ModeFilters(unittest.TestCase):
                 self.assertEqual(set(tools) & server._MUTATING, set())
                 self.assertEqual(set(tools) & server._SEND_TOOLS, set())
 
+    def test_dangling_symlink_settings_file_starts_readonly(self):
+        # The target was moved or deleted, so the link cannot be followed.
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "settings.json")
+        os.symlink(os.path.join(tmp, "moved-away.json"), path)
+        tools = self._tools({"PROTON_SETTINGS_FILE": path})
+        self.assertIn("search_mail", tools)
+        self.assertEqual(set(tools) & server._MUTATING, set())
+        self.assertEqual(set(tools) & server._SEND_TOOLS, set())
+
+    def test_symlink_settings_file_that_resolves_is_honoured(self):
+        # Control: a link that can be followed behaves like its target.
+        tmp = tempfile.mkdtemp()
+        target = os.path.join(tmp, "real.json")
+        with open(target, "w", encoding="utf-8") as f:
+            f.write('{"PROTON_MODE": "readonly"}')
+        path = os.path.join(tmp, "settings.json")
+        os.symlink(target, path)
+        tools = self._tools({"PROTON_SETTINGS_FILE": path})
+        self.assertNotIn("send", tools)
+        self.assertIn("search_mail", tools)
+
     def test_unreadable_settings_file_warns_on_stderr(self):
         tmp = tempfile.mkdtemp()
         path = os.path.join(tmp, "settings.json")
