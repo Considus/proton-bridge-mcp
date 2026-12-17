@@ -6057,6 +6057,57 @@ class ModeFilters(unittest.TestCase):
                      "delete_label", "create_draft", "rename_folder_or_label"):
             self.assertIn(kept, tools)
 
+    def test_signin_mode_registers_only_the_signin_read(self):
+        tools = self._tools({"PROTON_MODE": "signin"})
+        self.assertEqual(list(tools), ["read_signin_code"])
+        self.assertEqual(list(tools["read_signin_code"]["inputSchema"]["properties"]),
+                         ["service"])
+
+    def test_signin_mode_refuses_every_other_tool_by_name(self):
+        tmp = tempfile.mkdtemp()
+        env = {"PROTON_USER": "me@example.test", "PROTON_MODE": "signin",
+               "PROTON_SETTINGS_FILE": os.devnull,
+               "PROTON_STATE_FILE": os.path.join(tmp, "state.json"),
+               "PROTON_AUDIT_LOG": os.path.join(tmp, "audit.log"),
+               "PROTON_ATTACH_DIR": os.path.join(tmp, "attachments")}
+        for name in ("search_mail", "read_message", "send", "mark",
+                     "move_to_folder", "delete_label", "poll_folder"):
+            with self.subTest(tool=name):
+                msgs = rpc([INIT, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                   "params": {"name": name, "arguments": {}}}],
+                           env=env)
+                reply = [m for m in msgs if m.get("id") == 3][0]
+                self.assertTrue("error" in reply or reply["result"].get("isError"))
+
+    def test_signin_wins_over_the_readonly_flag(self):
+        # The narrowest mode wins: PROTON_READONLY must not widen signin to
+        # the readonly set (nine tools including search_mail).
+        env = {"PROTON_MODE": "signin", "PROTON_READONLY": "1"}
+        tools = self._tools(env)
+        self.assertEqual(list(tools), ["read_signin_code"])
+        tmp = tempfile.mkdtemp()
+        full_env = dict({"PROTON_USER": "me@example.test",
+                         "PROTON_SETTINGS_FILE": os.devnull,
+                         "PROTON_STATE_FILE": os.path.join(tmp, "state.json"),
+                         "PROTON_AUDIT_LOG": os.path.join(tmp, "audit.log"),
+                         "PROTON_ATTACH_DIR": os.path.join(tmp, "attachments")},
+                        **env)
+        msgs = rpc([INIT, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                           "params": {"name": "search_mail",
+                                      "arguments": {}}}], env=full_env)
+        reply = [m for m in msgs if m.get("id") == 3][0]
+        self.assertTrue("error" in reply or reply["result"].get("isError"))
+        self.assertIn("Unknown tool", json.dumps(reply))
+
+    def test_readonly_flag_alone_still_means_readonly(self):
+        # Control: the flag still works when signin is not asked for.
+        tools = self._tools({"PROTON_READONLY": "1"})
+        self.assertIn("search_mail", tools)
+        self.assertNotIn("send", tools)
+
+    def test_full_mode_offers_the_signin_read_too(self):
+        self.assertIn("read_signin_code", self._tools({"PROTON_MODE": "full"}))
+
     def test_full_mode_offers_the_merged_tools(self):
         tools = self._tools({"PROTON_MODE": "full"})
         for name in ("mark", "apply_label", "remove_label", "move_to_folder",
