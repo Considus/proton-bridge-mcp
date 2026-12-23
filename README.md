@@ -1,8 +1,8 @@
 # Proton Bridge MCP
 
-Give any AI assistant read, organise and carefully-gated send access to your Proton Mail, without handing your mail to anyone.
+Give any AI assistant read, organise and carefully-gated send access to your Proton Mail, with no server of ours in the middle.
 
-Proton is end-to-end encrypted, which is the whole point of it, and it's also why there's no API to plug an assistant into. Your mail is only readable on your own machine. Proton Mail Bridge is the piece that decrypts locally and speaks ordinary IMAP and SMTP to `127.0.0.1`, so with Bridge in place this server never has to send your mail anywhere at all.
+Proton is end-to-end encrypted, which is the whole point of it, and it's also why there's no API to plug an assistant into. Proton Mail Bridge is the piece that decrypts locally and speaks ordinary IMAP and SMTP to `127.0.0.1`, so there's no server of ours in the middle. If your assistant is a cloud one, its provider gets whatever mail the assistant reads.
 
 Unofficial, and not affiliated with or endorsed by Proton AG.
 
@@ -292,7 +292,7 @@ If your assistant is a cloud one, its provider gets whatever mail the assistant 
 
 Bridge does the decryption on your own computer and uses IMAP and SMTP to your computer's loopback address, so the server talks to your machine and nowhere else. The setup page loads no fonts, no scripts and no images from anywhere either.
 
-Point it at a mailbox in the cloud instead and it works fine, but that sentence stops being true and it's worth saying so plainly. Your mail is sitting on somebody else's server, they can read it, and the connection goes out over the internet rather than staying on the loopback interface. What you keep is everything this server does, the access is still local to your machine, still gated before anything sends, still audited, and it still refuses to mail an address it only saw inside a message. What you give up is the part where nobody except you could read the mail in the first place, and that was Proton doing the work rather than anything here.
+Point it at a mailbox in the cloud instead and it works fine, but the part about your mail only being decrypted on your own machine stops being true and it's worth saying so plainly. Your mail is sitting on somebody else's server, they can read it, and the connection goes out over the internet rather than staying on the loopback interface. What you keep is everything this server does, the access is still local to your machine, still gated before anything sends, still audited, and it still refuses to mail an address it only saw inside a message. What you give up is the part where nobody except you could read the mail in the first place, and that was Proton doing the work rather than anything here.
 
 ### Certificates are checked, except where checking them would be meaningless
 
