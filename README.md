@@ -179,7 +179,7 @@ Restart the app afterwards, MCP servers load at startup.
 
 **An attachment you can see in Proton isn't there.** Proton's app groups mail into conversations, IMAP hands over individual messages, and the reply sitting in your inbox can be completely empty while the original, filed somewhere else, carries the PDFs. `find_thread` is the way round it, and [Conversations aren't messages](#conversations-arent-messages) is why.
 
-**It stopped and asked you before sending.** Working as designed, not a fault. Nothing leaves the machine without you saying so, which is [Nothing goes out quietly](#nothing-goes-out-quietly).
+**It stopped and asked you before sending.** Working as designed, not a fault. No email gets sent without you saying so, which is [Nothing goes out quietly](#nothing-goes-out-quietly).
 
 ## Updating
 
@@ -286,9 +286,11 @@ The short version, it's local, it's careful about sending, and it assumes your m
 
 ## Where your mail actually goes
 
-### With Bridge, nothing leaves your machine
+### With Bridge, the server talks to your own machine by default
 
 Bridge does the decryption on your own computer and uses IMAP and SMTP to your computer's loopback address, so the server talks to your machine and nowhere else. The setup page loads no fonts, no scripts and no images from anywhere either.
+
+If your assistant is a cloud one, its provider gets whatever mail the assistant reads.
 
 Point it at a mailbox in the cloud instead and it works fine, but that sentence stops being true and it's worth saying so plainly. Your mail is sitting on somebody else's server, they can read it, and the connection goes out over the internet rather than staying on the loopback interface. What you keep is everything this server does, the access is still local to your machine, still gated before anything sends, still audited, and it still refuses to mail an address it only saw inside a message. What you give up is the part where nobody except you could read the mail in the first place, and that was Proton doing the work rather than anything here.
 
@@ -396,7 +398,7 @@ They cover attachment classification, the write sandbox, the recipient rules and
 
 ## Privacy Policy
 
-There is no server on our side. Your mail goes from Proton to Bridge to this server and back again, all of it over `127.0.0.1`, all of it on the computer in front of you. Considus runs nothing your mail passes through, so there is nothing for us to look at even if we wanted to, and no account to make, no telemetry, no crash reporting and no licence check that phones home.
+There is no server on our side. Bridge fetches your mail from Proton, and this server talks to Bridge over `127.0.0.1` by default, on the computer in front of you. What the server reads goes to your assistant, so if that's a cloud one, its provider gets it too. Considus runs nothing your mail passes through, so there is nothing for us to look at even if we wanted to, and no account to make with us, no telemetry, no crash reporting and no licence check.
 
 ### What it reads
 
@@ -418,9 +420,9 @@ All four sit next to the server on your own disk, they are yours, and you can de
 
 It goes to your operating system's credential store, Keychain on macOS and the `keyring` equivalent on Windows and Linux. Install the bundle instead of cloning and you can type it into the setup panel, in which case your assistant stores it the same way. Either route, it is never written to a file here, never written to the audit log, and never handed back to the model.
 
-### Nobody else gets any of it
+### We get none of it
 
-No analytics, no error reporting, no third party of any kind, and nothing shared with Proton beyond the mail you were already sending them. The only connections this makes are to Bridge on loopback, and it will not fetch a web address it found inside a message even when that address is an unsubscribe link, because quietly reaching out to a host named in an email would confirm you read it.
+No analytics and no error reporting in the server, nothing sent to us, and nothing shared with Proton beyond the mail you were already sending them. Your assistant is the one to think about. If it's a cloud one, its provider gets whatever mail it reads. The only connections the server makes are to Bridge, on loopback by default, and it will not fetch a web address it found inside a message even when that address is an unsubscribe link, because quietly reaching out to a host named in an email would confirm you read it.
 
 ### If you want to ask about any of this
 
