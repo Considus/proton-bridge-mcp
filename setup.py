@@ -7,7 +7,7 @@ your Bridge mailbox details, verifies them against Bridge, stores the passwords
 in the operating system's secure credential store, writes the MCP client
 config, and shuts itself down.
 
-Nothing leaves this computer. The password is never written to disk in plaintext,
+Nothing is sent to us. The password is never written to disk in plaintext,
 never logged, and never echoed back into the page.
 
     .venv/bin/python setup.py            (macOS and Linux)
@@ -484,7 +484,7 @@ def form_page(error="", existing=None):
     return page("""
 <h1>%s</h1>
 %s
-<p class="note">Everything stays on this computer. Your passwords go straight into its
+<p class="note">Your passwords go straight into this computer's
 secure credential store, and this page shuts down the moment setup completes.</p>
 %s
 <form method="POST" action="/save?token=%s">
