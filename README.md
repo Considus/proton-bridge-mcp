@@ -247,7 +247,7 @@ All of these work as environment variables, and most can sit in `settings.json` 
 | Setting | Default | What it does |
 |---|---|---|
 | `PROTON_MODE` | `full` when not set at all | `full`, `organise`, `readonly` or `signin` (only `read_signin_code`). A value that is empty, misspelt or unknown fails closed: the server starts in `readonly` and says so on stderr |
-| `PROTON_READONLY` | off | Anything except empty, `0`, `false`, `no` or `off` forces `readonly`, whatever `PROTON_MODE` says, except `signin`, which is narrower and always wins. It can only narrow a mode, never widen one: if either the environment or `settings.json` turns it on, an off in the other does not clear it |
+| `PROTON_READONLY` | off | Anything except empty, `0`, `false`, `no` or `off` forces `readonly`, whatever `PROTON_MODE` says, unless that's `signin`, which is narrower and always wins. `PROTON_READONLY` can only narrow a mode, never widen one: if either the environment or `settings.json` turns it on, an off in the other doesn't clear it |
 | `PROTON_ALIAS_FROM` | none | The address replies go out from when you answer through a SimpleLogin reverse-alias |
 | `PROTON_ALLOWED_SENDERS` | your own addresses | Extra From addresses, comma-separated |
 | `PROTON_ALLOWED_RECIPIENTS` | none | Addresses allowed as recipients even though they only turned up inside a message, comma-separated. Env only |
@@ -272,7 +272,7 @@ All of these work as environment variables, and most can sit in `settings.json` 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `PROTON_SETTINGS_FILE` | `settings.json` next to the server | Where the settings file is. Env only, as it can't very well be in itself. A file that is there but cannot be read as a JSON object makes the server start in `readonly` and say so on stderr, since it may have held a narrower mode. No file at all is fine |
+| `PROTON_SETTINGS_FILE` | `settings.json` next to the server | Where the settings file is. Env only, as it can't very well be in itself. A file that is there but can't be read as a JSON object makes the server start in `readonly` and say so on stderr, since it may have held a narrower mode. No file at all is fine |
 | `PROTON_STATE_FILE` | `state.json` next to the server | Polling cursors, rate counters and refused addresses |
 | `PROTON_ATTACH_DIR` | `attachments/` next to the server | Where saved attachments go |
 | `PROTON_STOP_FILE` | `STOP` next to the server | While anything is there, nothing is sent |
@@ -354,9 +354,9 @@ A batch is only ever explicit numbered messages, never "everything in this folde
 
 ## Limits on what it can do at all
 
-### Three settings, not two
+### Choose how much it can do
 
-`PROTON_MODE=readonly` removes every tool that changes anything. `PROTON_MODE=organise` is the one most people probably want, it can file, label, tag and draft, but the tools that put mail on the wire aren't there at all. `full` is everything. `PROTON_MODE=signin` offers one tool, `read_signin_code`, for an assistant that only needs the code a service emails when it signs in. It takes only a service name (`medium` or `dev.to`), picks the sender itself, proves it with the Bridge's DMARC result (at least one result from your server, and every one of them must be a pass), returns only mail that arrived in the last 10 minutes (at most three, newest first), and never changes the mailbox. These remove tools rather than guarding them, and a tool that isn't there can't be talked into running.
+`PROTON_MODE=readonly` removes every tool that changes anything. `PROTON_MODE=organise` is the one most people probably want, it can file, label, tag and draft, but the tools that put mail on the wire aren't there at all. `full` is everything. `PROTON_MODE=signin` offers one tool, `read_signin_code`, for an assistant that only needs the code a service emails when it signs in. It takes only a service name (`medium` or `dev.to`), picks the sender itself, proves it with the Bridge's DMARC result (at least one result from your server, and every one of them must be a pass), returns only mail that arrived in the last 10 minutes (at most three, newest first), and never changes the mailbox. The narrower settings remove tools rather than guarding them, and a tool that isn't there can't be talked into running.
 
 ### There's a ceiling on a bad hour
 
