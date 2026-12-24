@@ -3,7 +3,7 @@
   "name": "com.considus/proton-bridge-mcp",
   "title": "Proton Bridge MCP",
   "description": "Read, organise and carefully-gated send for Proton Mail, with no server of ours in the middle.",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "websiteUrl": "https://considus.com/proton-bridge-mcp/",
   "repository": {
     "url": "https://github.com/Considus/proton-bridge-mcp",
@@ -12,8 +12,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Considus/proton-bridge-mcp/releases/download/v2.1.0/proton-bridge-mcp-2.1.0.mcpb",
-      "fileSha256": "c748c66004ef6043b35cc4bea8b985a4fd2ae9aef9d02a6df767cf936c577fb5",
+      "identifier": "https://github.com/Considus/proton-bridge-mcp/releases/download/v2.2.0/proton-bridge-mcp-2.2.0.mcpb",
+      "fileSha256": "1555760b2308348e39a0177adf9a15416bbdf8c33422c7806e08d4695fa32ead",
       "transport": {
         "type": "stdio"
       }
