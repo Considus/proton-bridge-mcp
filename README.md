@@ -402,7 +402,7 @@ There is no server on our side. Bridge fetches your mail from Proton, and this s
 
 ### What it reads
 
-Whatever you ask it to, and only while it answers. Folder names, headers, message bodies and attachments, all read live over Bridge each time. There is no database and nothing is indexed, so what a tool read is in your assistant's conversation and nowhere else, and when that conversation goes it goes with it.
+Whatever you ask it to, and only while it answers. Folder names, headers, message bodies and attachments, all read live over Bridge each time. There's no database and nothing is indexed. What a tool reads goes into your assistant's conversation, and if your assistant is a cloud one, its provider gets it too.
 
 ### What it writes, and where
 
@@ -414,7 +414,7 @@ A settings file keeps the dull half of your setup, the mailbox address and the p
 
 A checkpoint file remembers how far the last poll got, so switching polling on doesn't replay a year of backlog at you.
 
-All four sit next to the server on your own disk, they are yours, and you can delete any of them whenever you like. Nothing is kept anywhere else, because there is nowhere else, and that is also the answer on retention. We hold nothing, so we have nothing to keep or to delete on your behalf.
+All four sit next to the server on your own disk, they are yours, and you can delete any of them whenever you like. The server keeps nothing anywhere else, and that's also our answer on retention. We hold nothing, so we've nothing to keep or delete on your behalf. What your assistant and its provider keep is covered by their terms.
 
 ### Your password is not in any of that
 
