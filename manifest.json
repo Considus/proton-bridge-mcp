@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "proton-bridge-mcp",
   "display_name": "Proton Bridge MCP",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Read, organise and carefully-gated send for Proton Mail, with no server of ours in the middle.",
   "long_description": "Proton is end-to-end encrypted, which is why there is no API to plug an assistant into. Proton Mail Bridge decrypts locally and speaks ordinary IMAP and SMTP to 127.0.0.1, so there's no server of ours in the middle. If your assistant is a cloud one, its provider gets whatever mail the assistant reads. Search and read, pull text out of PDF attachments, tag and file in bulk, reply in thread, and send or forward behind a confirmation step. Requires Proton Mail Bridge, which is a paid Proton feature.\n\nUnofficial, and not affiliated with or endorsed by Proton AG.",
   "author": {
